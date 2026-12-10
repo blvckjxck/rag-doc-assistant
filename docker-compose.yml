@@ -1,0 +1,20 @@
+services:
+  rag-service:
+    build: .
+    container_name: rag-service
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      LLM_MODEL: qwen4:35b-a3b-q4_K_M
+      EMBEDDING_MODEL: qwen3-embedding:0.6b
+      OLLAMA_TIMEOUT: 120.0
+      CHUNK_SIZE: 800
+      CHUNK_OVERLAP: 150
+      TOP_K: 4
+      FAISS_INDEX_PATH: /app/data/faiss_index
+      LOG_LEVEL: INFO
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAG Doc Assistant</title>
+    <style>
+      :root {
+        --bg: #f4f6f9;
+        --card: #ffffff;
+        --border: #e2e5ea;
+        --text: #1f2430;
+        --muted: #6b7280;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --assistant-bg: #eef2ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 24px;
+        background: var(--card);
+        border-bottom: 1px solid var(--border);
+      }
+      header h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      header a {
+        color: var(--accent);
+        text-decoration: none;
+        font-size: 14px;
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+      }
+      section h2 {
+        font-size: 16px;
+        margin: 0 0 12px;
+      }
+      #upload-controls {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      #file-input {
+        flex: 1;
+        min-width: 200px;
+      }
+      button {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 16px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--accent-hover);
+      }
+      #upload-status {
+        margin: 12px 0 0;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      #chat {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 280px;
+        max-height: 55vh;
+        overflow-y: auto;
+      }
+      .message {
+        padding: 10px 14px;
+        border-radius: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      .message.user {
+        align-self: flex-end;
+        background: var(--accent);
+        color: #fff;
+      }
+      .message.assistant {
+        align-self: flex-start;
+        background: var(--assistant-bg);
+      }
+      .sources {
+        margin-top: 8px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .sources ul {
+        margin: 4px 0 0;
+        padding-left: 18px;
+      }
+      #loading-indicator {
+        display: none;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      #chat-input-row {
+        display: flex;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      #question-input {
+        flex: 1;
+        padding: 10px 12px;
+        font-size: 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>RAG Doc Assistant</h1>
+      <a href="/docs" target="_blank" rel="noopener">API Docs</a>
+    </header>
+    <main>
+      <section id="upload-section">
+        <h2>Upload Document</h2>
+        <div id="upload-controls">
+          <input type="file" id="file-input" accept="application/pdf" />
+          <button id="upload-btn" type="button">Upload</button>
+        </div>
+        <p id="upload-status">No document uploaded yet.</p>
+      </section>
+      <section id="chat-section">
+        <h2>Ask a Question</h2>
+        <div id="chat">
+          <div class="message assistant">Ask a question about your documents.</div>
+        </div>
+        <div id="loading-indicator">The model is thinking...</div>
+        <div id="chat-input-row">
+          <input
+            type="text"
+            id="question-input"
+            placeholder="Ask about your documents..."
+          />
+          <button id="ask-btn" type="button">Ask</button>
+        </div>
+        <div id="sources" class="sources" style="display: none"></div>
+      </section>
+    </main>
+    <script>
+      const fileInput = document.getElementById("file-input");
+      const uploadBtn = document.getElementById("upload-btn");
+      const uploadStatus = document.getElementById("upload-status");
+      const chatEl = document.getElementById("chat");
+      const sourcesEl = document.getElementById("sources");
+      const loadingIndicator = document.getElementById("loading-indicator");
+      const questionInput = document.getElementById("question-input");
+      const askBtn = document.getElementById("ask-btn");
+
+      async function uploadFile() {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) {
+          uploadStatus.textContent = "Please choose a PDF file.";
+          return;
+        }
+        uploadStatus.textContent = "Uploading " + file.name + "...";
+        const formData = new FormData();
+        formData.append("file", file);
+        try {
+          const response = await fetch("/upload", {
+            method: "POST",
+            body: formData,
+          });
+          const data = await response.json();
+          uploadStatus.textContent =
+            data.chunks_added > 0
+              ? "Uploaded " + data.filename + ": " + data.chunks_added + " chunks added."
+              : "Uploaded " + data.filename + ": no text could be extracted.";
+        } catch (error) {
+          uploadStatus.textContent = "Upload failed: " + error;
+        }
+      }
+
+      function appendMessage(role, text) {
+        const message = document.createElement("div");
+        message.className = "message " + role;
+        message.textContent = text;
+        chatEl.appendChild(message);
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+
+      function renderSources(sources) {
+        sourcesEl.innerHTML = "";
+        sourcesEl.style.display = "none";
+        if (!sources || sources.length === 0) {
+          return;
+        }
+        const list = document.createElement("ul");
+        for (const source of sources) {
+          const item = document.createElement("li");
+          item.textContent = source.filename + " - page " + source.page;
+          list.appendChild(item);
+        }
+        sourcesEl.appendChild(list);
+        sourcesEl.style.display = "block";
+      }
+
+      async function askQuestion() {
+        const question = questionInput.value.trim();
+        if (!question) {
+          return;
+        }
+        appendMessage("user", question);
+        questionInput.value = "";
+        loadingIndicator.style.display = "block";
+        chatEl.scrollTop = chatEl.scrollHeight;
+        try {
+          const response = await fetch("/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: question }),
+          });
+          const data = await response.json();
+          appendMessage("assistant", data.answer);
+          renderSources(data.sources);
+        } catch (error) {
+          appendMessage("assistant", "Error: " + error);
+        } finally {
+          loadingIndicator.style.display = "none";
+        }
+      }
+
+      uploadBtn.addEventListener("click", uploadFile);
+      askBtn.addEventListener("click", askQuestion);
+      questionInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          askQuestion();
+        }
+      });
+    </script>
+  </body>
+</html>
