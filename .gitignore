@@ -1,25 +1,45 @@
-# Byte-compiled / cache
+# Byte-compiled / caches
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
+.eggs/
+build/
+dist/
 
 # Virtual environments
 .venv/
 venv/
+env/
 
-# Environment
+# Environment / secrets (keep only the template in the repo)
 .env
+.env.*
+!.env.example
 
-# Local data / FAISS index
+# Local data: FAISS index + chunk metadata.
+# NOTE: the metadata sidecar may contain text extracted from uploaded
+# documents, so it must never be committed.
 data/
 
-# IDE
-.vscode/
-.idea/
+# User documents — never commit personal PDFs
+*.pdf
 
-# Tool caches
+# Logs, coverage, tool caches
+*.log
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.tox/
+.nox/
+.cache/
+.coverage
+htmlcov/
 
-# OS
+# IDE / OS
+.vscode/
+.idea/
+*.code-workspace
 .DS_Store
+Thumbs.db
+Desktop.ini
